@@ -1146,6 +1146,11 @@
                   [[[web-based-payment-handler]]].
                 </aside>
               </li>
+              <li>If |identifier| <a>matches the virtual payment method</a> of
+              |request|, then append a new <a>virtual payment handler</a>, whose
+              [=virtual payment handler/payment method identifier=] is
+              |identifier|, to |registeredHandlers|.
+              </li>
               <li>For each |handler| in |registeredHandlers|:
                 <ol>
                   <li>Let |canMakePayment| be the result of running |handler|'s
@@ -1176,11 +1181,12 @@
           </li>
           <li>
             <p data-cite="html">
-              Present a user interface that will allow the user to interact
-              with the |handlers|. The user agent SHOULD prioritize the user's
-              preference when presenting payment methods. The user interface
-              SHOULD be presented using the language and locale-based
-              formatting that matches the |document|'s [=document
+              If |handlers| does not [=list/contain=] a <a>virtual payment
+              handler</a>, present a user interface that will allow the user
+              to interact with the |handlers|. The user agent SHOULD prioritize
+              the user's preference when presenting payment methods. The user
+              interface SHOULD be presented using the language and
+              locale-based formatting that matches the |document|'s [=document
               element|document element's=] [=Node/language=], if any, or an
               appropriate fallback if that is not available.
             </p>
@@ -1194,11 +1200,20 @@
               </p>
             </aside>
           </li>
+          <li>If |handlers| [=list/contains=] a <a>virtual payment
+          handler</a>, set |request|.{{PaymentRequest/[[handler]]}} to it, and
+          if |detailsPromise| was not passed, [=trigger a request shown event=]
+          with |request|.
+          </li>
           <li data-tests="show-method-optional-promise-rejects.https.html">If
           |detailsPromise| was passed, then:
             <ol>
               <li>Run the <a>update a <code>PaymentRequest</code>'s details
               algorithm</a> with |detailsPromise|, |request|, and null.
+              </li>
+              <li>If |request|.{{PaymentRequest/[[handler]]}} is a <a>virtual
+              payment handler</a>, [=trigger a request shown event=] with
+              |request|.
               </li>
               <li>Wait for the |detailsPromise| to settle.
                 <p class="note">
@@ -1213,8 +1228,8 @@
               </li>
             </ol>
           </li>
-          <li>Set |request|.{{PaymentRequest/[[handler]]}} be the <a>payment
-          handler</a> selected by the end-user.
+          <li>If |request|.{{PaymentRequest/[[handler]]}} is null, set it to
+          the <a>payment handler</a> selected by the end-user.
           </li>
           <li>Let |modifiers:list| be an empty list.
           </li>
@@ -2586,6 +2601,10 @@
           affords the end user the ability to retry accepting the payment
           request.
           </li>
+          <li>If |request|.{{PaymentRequest/[[handler]]}} is a <a>virtual
+          payment handler</a>, [=trigger a request shown event=] with
+          |request|.
+          </li>
           <li>
             <span data-tests=
             "payment-response/rejects_if_not_active-manual.https.html">If
@@ -3557,7 +3576,8 @@
               tuple.
               </li>
               <li>If the user agent has a <a>payment handler</a> that supports
-              handling payment requests for |identifier|, resolve
+              handling payment requests for |identifier|, or |identifier|
+              <a>matches the virtual payment method</a> of |request|, resolve
               |hasHandlerPromise| with true and terminate this algorithm.
               </li>
             </ol>
@@ -4334,13 +4354,18 @@
                   </li>
                 </ol>
               </li>
+              <li>Set |request|.{{PaymentRequest/[[updating]]}} to false.
+              </li>
+              <li>Update the user interface based on any changed values in
+              |request|. Re-enable user interface elements disabled prior to
+              running this algorithm.
+              </li>
+              <li>If |request|.{{PaymentRequest/[[state]]}} is
+              "[=PaymentRequest/interactive=]" and
+              |request|.{{PaymentRequest/[[handler]]}} is a <a>virtual payment
+              handler</a>, [=trigger a request updated event=] with |request|.
+              </li>
             </ol>
-          </li>
-          <li>Set |request|.{{PaymentRequest/[[updating]]}} to false.
-          </li>
-          <li>Update the user interface based on any changed values in
-          |request|. Re-enable user interface elements disabled prior to
-          running this algorithm.
           </li>
         </ol>
         <section>
@@ -4652,6 +4677,719 @@
         total, shipping addresses, and contact information, implementations
         format data according to system conventions.
       </p>
+    </section>
+    <section id="automation" data-cite="webdriver webdriver-bidi">
+      <h2>
+        Automated Testing
+      </h2>
+      <p>
+        For purposes of user-agent automation and application testing, this
+        document defines extensions to the [[[webdriver-bidi]]]
+        specification. It is OPTIONAL for a [=user agent=] to support them.
+      </p>
+      <section>
+        <h2>
+          Virtual payment handlers
+        </h2>
+        <p>
+          Each [=top-level traversable=] has a <dfn>virtual payment
+          method</dfn>, which is a [=URL=] or null, initially null.
+        </p>
+        <p>
+          A <dfn>virtual payment handler</dfn> is a <a>payment handler</a> that
+          has no user interface. The commands of the
+          <a href="#module-paymentrequest"><code>paymentRequest</code>
+          module</a> act as its user. It has:
+        </p>
+        <ul>
+          <li>a <dfn data-dfn-for="virtual payment handler">payment method
+          identifier</dfn>, a string;
+          </li>
+          <li>a <dfn data-dfn-for="virtual payment handler">response</dfn>, an
+          [=ordered map=] or null, initially null;
+          </li>
+          <li>a <dfn data-dfn-for="virtual payment handler">shipping
+          address</dfn>, a [=physical address=] or null, initially null;
+          </li>
+          <li>a <dfn data-dfn-for="virtual payment handler">shipping
+          option</dfn>, a string or null, initially null;
+          </li>
+          <li>a <dfn data-dfn-for="virtual payment handler">payer name</dfn>, a
+          <dfn data-dfn-for="virtual payment handler">payer email</dfn>, and a
+          <dfn data-dfn-for="virtual payment handler">payer phone</dfn>, each a
+          string or null, initially null.
+          </li>
+        </ul>
+        <p>
+          Its [=Payment Handler/steps to check if a payment can be made=]
+          return true. Its [=Payment Handler/steps to respond to a payment
+          request=] return the result of [=parse a JSON string to a JavaScript
+          value|parsing=] the result of [=serialize an Infra value to a JSON
+          string|serializing=] its [=virtual payment handler/response=], in the
+          [=relevant realm=] of the {{PaymentRequest}} it is handling.
+        </p>
+        <p>
+          While a {{PaymentRequest}}'s {{PaymentRequest/[[handler]]}} is a
+          <a>virtual payment handler</a> |handler|, the user agent displays
+          nothing for that request, though the algorithms in this
+          specification still treat its user interface as being shown. Each
+          value that an algorithm in [[[#algorithms]]] describes as provided
+          by the user (a shipping address, the id of a shipping option, or the
+          payer's name, email address or phone number) is the corresponding
+          item of |handler|.
+        </p>
+        <p>
+          A [=payment method identifier=] |identifier| <dfn>matches the
+          virtual payment method</dfn> of a {{PaymentRequest}} |request| if
+          these steps return true:
+        </p>
+        <ol class="algorithm">
+          <li>If the <a data-cite="webdriver#dfn-webdriver-active-flag">
+          webdriver-active flag</a> is false, return false.
+          </li>
+          <li>Let |method| be the <a>virtual payment method</a> of |request|'s
+          [=relevant global object=]'s [=Window/navigable=]'s
+          [=navigable/top-level traversable=].
+          </li>
+          <li>If |method| is null, return false.
+          </li>
+          <li>Let |url| be the result of running the [=basic URL parser=] on
+          |identifier|.
+          </li>
+          <li>If |url| is failure, return false.
+          </li>
+          <li>Return true if |url| [=URL/equals=] |method|, and false
+          otherwise.
+          </li>
+        </ol>
+        <p>
+          To <dfn>get the virtual payment request</dfn> given a string
+          |context id| and a boolean |allow pending update|:
+        </p>
+        <ol class="algorithm">
+          <li>Let |navigable| be the result of [=trying=] to [=get a
+          navigable=] with |context id|.
+          </li>
+          <li>If |navigable| is not a [=top-level traversable=], return
+          [=error=] with [=error code=] [=invalid argument=].
+          </li>
+          <li>Let |request| be the {{PaymentRequest}} whose
+          {{PaymentRequest/[[state]]}} is "[=PaymentRequest/interactive=]",
+          whose {{PaymentRequest/[[handler]]}} is a <a>virtual payment
+          handler</a>, and whose [=relevant global object=]'s
+          [=Window/navigable=]'s [=navigable/top-level traversable=] is
+          |navigable|, if there is one, or null otherwise.
+          </li>
+          <li>If |request| is null, return [=error=] with [=error code=]
+          <a data-cite="webdriver#dfn-no-such-alert">no such alert</a>.
+          </li>
+          <li>If |allow pending update| is false and
+          |request|.{{PaymentRequest/[[updating]]}} is true, return [=error=]
+          with [=error code=] <a data-cite="webdriver#dfn-no-such-alert">no
+          such alert</a>.
+          </li>
+          <li>Return [=success=] with data |request|.
+          </li>
+        </ol>
+      </section>
+      <section id="module-paymentrequest">
+        <h2>
+          The <code>paymentRequest</code> module
+        </h2>
+        <p>
+          The <code>paymentRequest</code> module contains commands and events
+          for testing with a <a>virtual payment handler</a>.
+        </p>
+      </section>
+      <section>
+        <h2>
+          Commands
+        </h2>
+        <pre class="cddl" data-cddl-module="remote-cddl">
+          PaymentRequestCommand = (
+            paymentRequest.SetVirtualPaymentHandler //
+            paymentRequest.HandleRequest //
+            paymentRequest.ChangeShippingAddress //
+            paymentRequest.ChangeShippingOption //
+            paymentRequest.ChangePaymentMethod //
+            paymentRequest.ChangePayerDetail //
+            paymentRequest.IndicateInternalError
+          )
+        </pre>
+        <p>
+          Each command below that runs an algorithm from [[[#algorithms]]]
+          runs it with the |request| it got as the {{PaymentRequest}} object
+          that the user is interacting with, and then waits until the task
+          that the algorithm queued has run before returning. It does not wait
+          for a promise passed to {{PaymentRequestUpdateEvent/updateWith()}}
+          to settle. The remote end runs these commands one at a time, in the
+          order it receives them, for a given [=top-level traversable=], so
+          that each command sees the {{PaymentRequest/[[updating]]}} value the
+          previous one left.
+        </p>
+        <section>
+          <h2>
+            The <code>paymentRequest.setVirtualPaymentHandler</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.SetVirtualPaymentHandler = (
+                  method: "paymentRequest.setVirtualPaymentHandler",
+                  params: paymentRequest.SetVirtualPaymentHandlerParameters
+                )
+
+                paymentRequest.SetVirtualPaymentHandlerParameters = {
+                  context: text,
+                  paymentMethod: text / null,
+                }
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.SetVirtualPaymentHandlerResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |navigable| be the result of [=trying=] to [=get a
+            navigable=] with |command parameters|["`context`"].
+            </li>
+            <li>If |navigable| is not a [=top-level traversable=], return
+            [=error=] with [=error code=] [=invalid argument=].
+            </li>
+            <li>Let |paymentMethod| be |command
+            parameters|["`paymentMethod`"].
+            </li>
+            <li>If |paymentMethod| is null, set |navigable|'s <a>virtual
+            payment method</a> to null, and return [=success=] with data
+            null.
+            </li>
+            <li>Let |url| be the result of running the [=basic URL parser=]
+            on |paymentMethod|.
+            </li>
+            <li>If |url| is failure, or the steps to [=validate a URL-based
+            payment method identifier=] with |url| return false, return
+            [=error=] with [=error code=] [=invalid argument=].
+            </li>
+            <li>Set |navigable|'s <a>virtual payment method</a> to |url|.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.handleRequest</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.HandleRequest = (
+                  method: "paymentRequest.handleRequest",
+                  params: paymentRequest.HandleRequestParameters
+                )
+
+                paymentRequest.HandleRequestParameters = {
+                  context: text,
+                  (
+                    paymentRequest.HandleRequestAcceptParameters //
+                    paymentRequest.HandleRequestAbortParameters
+                  )
+                }
+
+                paymentRequest.HandleRequestAcceptParameters = (
+                  accept: true,
+                  details: { * text =&gt; any },
+                  ? payerName: text,
+                  ? payerEmail: text,
+                  ? payerPhone: text,
+                )
+
+                paymentRequest.HandleRequestAbortParameters = (
+                  accept: false,
+                )
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.HandleRequestResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |accept| be |command parameters|["`accept`"].
+            </li>
+            <li>Let |allow pending update| be true if |accept| is false, and
+            false otherwise.
+            </li>
+            <li>Let |request| be the result of [=trying=] to <a>get the
+            virtual payment request</a> with |command
+            parameters|["`context`"] and |allow pending update|.
+            </li>
+            <li>If |accept| is false, run the <a>user aborts the payment
+            request algorithm</a>, and return [=success=] with data null.
+            </li>
+            <li>If
+            |request|.{{PaymentRequest/[[options]]}}.{{PaymentOptions/requestShipping}}
+            is true, and |request|'s {{PaymentRequest/shippingAddress}} or
+            {{PaymentRequest/shippingOption}} attribute is null, return
+            [=error=] with [=error code=] [=invalid argument=].
+            </li>
+            <li>Let |handler| be |request|.{{PaymentRequest/[[handler]]}}.
+            </li>
+            <li>Set |handler|'s [=virtual payment handler/response=] to
+            |command parameters|["`details`"].
+            </li>
+            <li>If |command parameters|["`payerName`"] [=map/exists=], set
+            |handler|'s [=virtual payment handler/payer name=] to it.
+            </li>
+            <li>If |command parameters|["`payerEmail`"] [=map/exists=], set
+            |handler|'s [=virtual payment handler/payer email=] to it.
+            </li>
+            <li>If |command parameters|["`payerPhone`"] [=map/exists=], set
+            |handler|'s [=virtual payment handler/payer phone=] to it.
+            </li>
+            <li>Run the <a>user accepts the payment request algorithm</a>.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.changeShippingAddress</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.ChangeShippingAddress = (
+                  method: "paymentRequest.changeShippingAddress",
+                  params: paymentRequest.ChangeShippingAddressParameters
+                )
+
+                paymentRequest.ChangeShippingAddressParameters = {
+                  context: text,
+                  shippingAddress: paymentRequest.PhysicalAddress,
+                }
+
+                paymentRequest.PhysicalAddress = {
+                  ? country: text,
+                  ? addressLine: [* text],
+                  ? region: text,
+                  ? city: text,
+                  ? dependentLocality: text,
+                  ? postalCode: text,
+                  ? sortingCode: text,
+                  ? organization: text,
+                  ? recipient: text,
+                  ? phone: text,
+                }
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.ChangeShippingAddressResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |request| be the result of [=trying=] to <a>get the
+            virtual payment request</a> with |command
+            parameters|["`context`"] and false.
+            </li>
+            <li>If
+            |request|.{{PaymentRequest/[[options]]}}.{{PaymentOptions/requestShipping}}
+            is false, return [=error=] with [=error code=] [=invalid
+            argument=].
+            </li>
+            <li>Set |request|.{{PaymentRequest/[[handler]]}}'s
+            [=virtual payment handler/shipping address=] to a new [=physical
+            address=] whose components are the members of |command
+            parameters|["`shippingAddress`"], with the empty string for each
+            member that is absent, or the empty [=list=] if
+            "`addressLine`" is absent.
+            </li>
+            <li>Run the <a>shipping address changed algorithm</a>.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.changeShippingOption</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.ChangeShippingOption = (
+                  method: "paymentRequest.changeShippingOption",
+                  params: paymentRequest.ChangeShippingOptionParameters
+                )
+
+                paymentRequest.ChangeShippingOptionParameters = {
+                  context: text,
+                  shippingOption: text,
+                }
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.ChangeShippingOptionResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |request| be the result of [=trying=] to <a>get the
+            virtual payment request</a> with |command
+            parameters|["`context`"] and false.
+            </li>
+            <li>Let |id| be |command parameters|["`shippingOption`"].
+            </li>
+            <li>If
+            |request|.{{PaymentRequest/[[options]]}}.{{PaymentOptions/requestShipping}}
+            is false, or no {{PaymentShippingOption}} in
+            |request|.{{PaymentRequest/[[details]]}}.{{PaymentDetailsBase/shippingOptions}}
+            has an {{PaymentShippingOption/id}} equal to |id|, return
+            [=error=] with [=error code=] [=invalid argument=].
+            </li>
+            <li>Set |request|.{{PaymentRequest/[[handler]]}}'s
+            [=virtual payment handler/shipping option=] to |id|.
+            </li>
+            <li>Run the <a>shipping option changed algorithm</a>.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.changePaymentMethod</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.ChangePaymentMethod = (
+                  method: "paymentRequest.changePaymentMethod",
+                  params: paymentRequest.ChangePaymentMethodParameters
+                )
+
+                paymentRequest.ChangePaymentMethodParameters = {
+                  context: text,
+                  ? methodDetails: { * text =&gt; any },
+                }
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.ChangePaymentMethodResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |request| be the result of [=trying=] to <a>get the
+            virtual payment request</a> with |command
+            parameters|["`context`"] and false.
+            </li>
+            <li>Let |methodDetails| be null.
+            </li>
+            <li>If |command parameters|["`methodDetails`"] [=map/exists=],
+            set |methodDetails| to the result of [=parse a
+            JSON string to a JavaScript value|parsing=] the result of
+            [=serialize an Infra value to a JSON string|serializing=] it, in
+            |request|'s [=relevant realm=].
+            </li>
+            <li>Run the [=payment handler/payment method changed
+            algorithm=] with |methodDetails|, and with
+            |request|.{{PaymentRequest/[[handler]]}}'s [=virtual payment
+            handler/payment method identifier=] as the |methodName|.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.changePayerDetail</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.ChangePayerDetail = (
+                  method: "paymentRequest.changePayerDetail",
+                  params: paymentRequest.ChangePayerDetailParameters
+                )
+
+                paymentRequest.ChangePayerDetailParameters = {
+                  context: text,
+                  ? payerName: text,
+                  ? payerEmail: text,
+                  ? payerPhone: text,
+                }
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.ChangePayerDetailResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |request| be the result of [=trying=] to <a>get the
+            virtual payment request</a> with |command
+            parameters|["`context`"] and false.
+            </li>
+            <li>If |request|.{{PaymentRequest/[[response]]}} is null, return
+            [=error=] with [=error code=] [=invalid argument=].
+            </li>
+            <li>Let |handler| be |request|.{{PaymentRequest/[[handler]]}}.
+            </li>
+            <li>If |command parameters|["`payerName`"] [=map/exists=], set
+            |handler|'s [=virtual payment handler/payer name=] to it.
+            </li>
+            <li>If |command parameters|["`payerEmail`"] [=map/exists=], set
+            |handler|'s [=virtual payment handler/payer email=] to it.
+            </li>
+            <li>If |command parameters|["`payerPhone`"] [=map/exists=], set
+            |handler|'s [=virtual payment handler/payer phone=] to it.
+            </li>
+            <li>Run the <a>payer detail changed algorithm</a>, in which
+            |payer name|, |payer email| and |payer phone| are |handler|'s
+            [=virtual payment handler/payer name=], [=virtual payment
+            handler/payer email=] and [=virtual payment handler/payer
+            phone=], and each of them has changed if the corresponding member
+            [=map/exists=] in |command parameters|.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.indicateInternalError</code> command
+          </h2>
+          <dl>
+            <dt>
+              Command Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="remote-cddl">
+                paymentRequest.IndicateInternalError = (
+                  method: "paymentRequest.indicateInternalError",
+                  params: paymentRequest.IndicateInternalErrorParameters
+                )
+
+                paymentRequest.IndicateInternalErrorParameters = {
+                  context: text,
+                }
+              </pre>
+            </dd>
+            <dt>
+              Return Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.IndicateInternalErrorResult = EmptyResult
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The [=remote end steps=] given |session| and |command
+            parameters| are:
+          </p>
+          <ol class="algorithm">
+            <li>Let |request| be the result of [=trying=] to <a>get the
+            virtual payment request</a> with |command
+            parameters|["`context`"] and true.
+            </li>
+            <li>Run the <a>payment handler indicates an internal error
+            algorithm</a>.
+            </li>
+            <li>Return [=success=] with data null.
+            </li>
+          </ol>
+        </section>
+      </section>
+      <section>
+        <h2>
+          Events
+        </h2>
+        <pre class="cddl" data-cddl-module="local-cddl">
+          PaymentRequestEvent = (
+            paymentRequest.RequestShown //
+            paymentRequest.RequestUpdated
+          )
+        </pre>
+        <section>
+          <h2>
+            The <code>paymentRequest.requestShown</code> event
+          </h2>
+          <dl>
+            <dt>
+              Event Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.RequestShown = (
+                  method: "paymentRequest.requestShown",
+                  params: paymentRequest.RequestShownParameters
+                )
+
+                paymentRequest.RequestShownParameters = {
+                  context: text,
+                  details: { * text =&gt; any },
+                }
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The remote end sends this event when a <a>virtual payment
+            handler</a> starts handling a request, from
+            {{PaymentRequest/show()}} or {{PaymentResponse/retry()}}.
+          </p>
+          <p>
+            To <dfn>trigger a request shown event</dfn> given a
+            {{PaymentRequest}} |request|:
+          </p>
+          <ol class="algorithm">
+            <li>Let |navigable| be |request|'s [=relevant global object=]'s
+            [=Window/navigable=]'s [=navigable/top-level traversable=].
+            </li>
+            <li>Let |params| be an [=ordered map=] matching the
+            `paymentRequest.RequestShownParameters` production, with the
+            `context` field set to |navigable|'s [=navigable id=] and the
+            `details` field set to |request|.{{PaymentRequest/[[details]]}}.
+            </li>
+            <li>Let |body| be an [=ordered map=] matching the
+            `paymentRequest.RequestShown` production, with the `params` field
+            set to |params|.
+            </li>
+            <li>For each |session| in the [=set of sessions for which an
+            event is enabled=] given "`paymentRequest.requestShown`" and «
+            |navigable| »:
+              <ol>
+                <li>[=Emit an event=] with |session| and |body|.
+                </li>
+              </ol>
+            </li>
+          </ol>
+        </section>
+        <section>
+          <h2>
+            The <code>paymentRequest.requestUpdated</code> event
+          </h2>
+          <dl>
+            <dt>
+              Event Type
+            </dt>
+            <dd>
+              <pre class="cddl" data-cddl-module="local-cddl">
+                paymentRequest.RequestUpdated = (
+                  method: "paymentRequest.requestUpdated",
+                  params: paymentRequest.RequestUpdatedParameters
+                )
+
+                paymentRequest.RequestUpdatedParameters = {
+                  context: text,
+                  details: { * text =&gt; any },
+                }
+              </pre>
+            </dd>
+          </dl>
+          <p>
+            The remote end sends this event when it has applied the details
+            that the page passed to {{PaymentRequestUpdateEvent/updateWith()}}
+            or {{PaymentRequest/show()}}.
+          </p>
+          <p>
+            To <dfn>trigger a request updated event</dfn> given a
+            {{PaymentRequest}} |request|:
+          </p>
+          <ol class="algorithm">
+            <li>Let |navigable| be |request|'s [=relevant global object=]'s
+            [=Window/navigable=]'s [=navigable/top-level traversable=].
+            </li>
+            <li>Let |params| be an [=ordered map=] matching the
+            `paymentRequest.RequestUpdatedParameters` production, with the
+            `context` field set to |navigable|'s [=navigable id=] and the
+            `details` field set to |request|.{{PaymentRequest/[[details]]}}.
+            </li>
+            <li>Let |body| be an [=ordered map=] matching the
+            `paymentRequest.RequestUpdated` production, with the `params`
+            field set to |params|.
+            </li>
+            <li>For each |session| in the [=set of sessions for which an
+            event is enabled=] given "`paymentRequest.requestUpdated`" and «
+            |navigable| »:
+              <ol>
+                <li>[=Emit an event=] with |session| and |body|.
+                </li>
+              </ol>
+            </li>
+          </ol>
+        </section>
+      </section>
     </section>
     <section id="dependencies">
       <h2>
