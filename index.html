@@ -822,7 +822,7 @@
           <li>If the {{PaymentOptions/requestShipping}} member of |options| is
           present and set to true, process shipping options:
             <ol>
-              <li>Let |options:PaymentShippingOption| be an empty
+              <li>Let |shippingOptions| be an empty
               <code><a>sequence</a></code>&lt;{{PaymentShippingOption}}&gt;.
               </li>
               <li>If the {{PaymentDetailsBase/shippingOptions}} member of
@@ -836,7 +836,8 @@
                       <li data-tests=
                       "payment-request-ctor-currency-code-checks.https.sub.html">
                         <a>Check and canonicalize amount</a>
-                        |item|.{{PaymentItem/amount}}. Rethrow any exceptions.
+                        |option|.{{PaymentShippingOption/amount}}.
+                        Rethrow any exceptions.
                       </li>
                       <li>If |seenIDs| contains
                       |option|.{{PaymentShippingOption/id}}, then throw a
@@ -845,6 +846,8 @@
                       </li>
                       <li>Otherwise, append
                       |option|.{{PaymentShippingOption/id}} to |seenIDs|.
+                      </li>
+                      <li>Append |option| to |shippingOptions|.
                       </li>
                       <li>If |option|.{{PaymentShippingOption/selected}} is
                       true, then set |selectedShippingOption| to
@@ -855,7 +858,7 @@
                 </ol>
               </li>
               <li>Set |details|.{{PaymentDetailsBase/shippingOptions}} to
-              |options|.
+              |shippingOptions|.
               </li>
             </ol>
           </li>
@@ -4141,9 +4144,10 @@
                           </li>
                           <li data-tests=
                           "PaymentRequestUpdateEvent/updateWith-duplicate-shipping-options-manual.https.html">
-                          If |seenIDs|[|option|.{{PaymentShippingOption/id}]
-                          exists, then <a>abort the update</a> with |request|
-                          and a {{TypeError}}.
+                          If |seenIDs| contains
+                          |option|.{{PaymentShippingOption/id}}, then
+                          <a>abort the update</a> with |request| and a
+                          {{TypeError}}.
                           </li>
                           <li>Append |option|.{{PaymentShippingOption/id}} to
                           |seenIDs|.
