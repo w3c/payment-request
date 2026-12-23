@@ -1539,11 +1539,12 @@
               "PaymentRequest">[[\serializedModifierData]]</dfn>
             </td>
             <td>
-              A list containing the serialized string form of each
-              {{PaymentDetailsModifier/data}} member for each corresponding
-              item in the sequence
-              {{PaymentRequest/[[details]]}}.{{PaymentDetailsBase/modifier}},
-              or null if no such member was present.
+              A list of tuples, one for each item in
+              {{PaymentRequest/[[details]]}}.{{PaymentDetailsBase/modifiers}}.
+              Each tuple contains the item's
+              {{PaymentDetailsModifier/supportedMethods}} and the serialized
+              string form of its {{PaymentDetailsModifier/data}} member, or
+              null as the second element if that member was absent.
             </td>
           </tr>
           <tr>
@@ -4164,8 +4165,6 @@
                       <li>Let |modifiers| be the sequence
                       |details|.{{PaymentDetailsBase/modifiers}}.
                       </li>
-                      <li>Let |serializedModifierData| be an empty list.
-                      </li>
                       <li>For each {{PaymentDetailsModifier}} |modifier| in
                       |modifiers|:
                         <ol>
@@ -4213,7 +4212,9 @@
                           JSON string. If it throws an exception, then <a>abort
                           the update</a> with |request| and that exception.
                           </li>
-                          <li>Add |serializedData| to |serializedModifierData|.
+                          <li>Add the tuple
+                          (|modifier|.{{PaymentDetailsModifier/supportedMethods}},
+                          |serializedData|) to |serializedModifierData|.
                           </li>
                           <li>Remove the {{PaymentDetailsModifier/data}} member
                           of |modifier|, if it is present.
