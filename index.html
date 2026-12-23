@@ -3446,7 +3446,7 @@
             <li>Set |event|.{{PaymentRequestUpdateEvent/[[waitForUpdate]]}} to
             true.
             </li>
-            <li>Let |pmi:URL or null| be null.
+            <li>Let |pmi:DOMString or null| be null.
             </li>
             <li>If |event| has a {{PaymentMethodChangeEvent/methodName}}
             attribute, set |pmi| to the {{PaymentMethodChangeEvent/methodName}}
@@ -4049,9 +4049,10 @@
         </h2>
         <p>
           The <dfn>update a <code>PaymentRequest</code>'s details
-          algorithm</dfn> takes a {{PaymentDetailsUpdate}} |detailsPromise|, a
-          {{PaymentRequest}} |request|, and |pmi| that is either a DOMString or
-          null (a <a>payment method identifier</a>). The steps are conditional
+          algorithm</dfn> takes a {{Promise}} |detailsPromise| for a
+          {{PaymentDetailsUpdate}}, a {{PaymentRequest}} |request|, and |pmi|,
+          either a {{DOMString}} representing a <a>payment method
+          identifier</a> or null. The steps are conditional
           on the |detailsPromise| settling. If |detailsPromise| never settles
           then the payment request is blocked. The user agent SHOULD provide
           the user with a means to abort a payment request. Implementations MAY
@@ -4224,19 +4225,20 @@
                   </li>
                 </ol>
               </li>
-              <li>If the {{PaymentDetailsUpdate/paymentMethodErrors}} member is
-              present and |identifier| is not null:
+              <li>If the {{PaymentDetailsUpdate/paymentMethodErrors}} member of
+              |details| is present and |pmi| is not null:
                 <ol>
                   <li>If required by the specification that defines the |pmi|,
                   then [=converted to an IDL value|convert=]
-                  {{PaymentDetailsUpdate/paymentMethodErrors}} to an IDL value.
+                  |details|.{{PaymentDetailsUpdate/paymentMethodErrors}} to an
+                  IDL value.
                   </li>
-                  <li>If conversion results in a <a>exception</a> |error|, <a>
-                    abort the update</a> with |error|.
+                  <li>If conversion results in an <a>exception</a> |error|,
+                  <a>abort the update</a> with |request| and |error|.
                   </li>
                   <li>The <a>payment handler</a> SHOULD display an error for
                   each relevant erroneous field of
-                  {{PaymentDetailsUpdate/paymentMethodErrors}}.
+                  |details|.{{PaymentDetailsUpdate/paymentMethodErrors}}.
                   </li>
                 </ol>
               </li>
