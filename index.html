@@ -1010,7 +1010,7 @@
           If the [=relevant global object=] of [=request=] does not have
           [=transient activation=], the user agent MAY:
             <ol>
-              <li>Return [=a promise rejected with=] with a {{"SecurityError"}}
+              <li>Return [=a promise rejected with=] a {{"SecurityError"}}
               {{DOMException}}.
               </li>
             </ol>
@@ -2557,7 +2557,7 @@
               <li>Set |request|'s <a>payment-relevant browsing context</a>'s
               <a>payment request is showing</a> boolean to false.
               </li>
-              <li>If conversion results in a <a>exception</a> |error|:
+              <li>If conversion results in an <a>exception</a> |error|:
                 <ol>
                   <li>Reject |retryPromise| with |error|.
                   </li>
